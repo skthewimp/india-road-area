@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Road area by subdistrict · India</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1440px;color:#232722;background:#fffefa;font:15px/1.4 system-ui,sans-serif;padding:20px 3vw}
+h1{font:700 clamp(26px,3.2vw,44px)/1.12 Georgia,serif;margin:6px 0 8px;letter-spacing:-.8px}
+p{margin:5px 0 12px}
+header{border-top:3px solid #8d311d;padding-top:12px}
+.eyebrow{color:#87311d;font-size:12px;font-weight:bold;letter-spacing:1.7px}
+main{display:grid;grid-template-columns:1.4fr 1fr;gap:2.5vw;margin:18px 0 12px}
+section{min-width:0}
+#plot{position:relative;height:clamp(450px,64vh,810px);overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#controls{position:absolute;left:3px;top:6px;display:grid;gap:4px}
+button,select,input,.download{font:inherit;border:1px solid #c3c3b9;background:#fffefa;border-radius:4px;padding:6px 9px;color:inherit;cursor:pointer}
+button:hover,.download:hover{background:#f8ede2}
+#controls button{font-size:20px;line-height:1;width:36px;height:35px}
+#legend{display:flex;flex-wrap:wrap;gap:5px 12px;font-size:13px;justify-content:center}
+#legend span{display:flex;align-items:center;gap:4px}
+i{display:inline-block;width:19px;height:14px}
+#tip{position:absolute;pointer-events:none;max-width:250px;padding:10px 13px;background:#fffefa;border:1px solid #807d70;box-shadow:0 2px 10px #0002;font-size:14px}
+#tip b{display:block;font:700 19px Georgia}
+#tip strong{color:#892e18}
+#tip small,td small{display:block;color:#585d58;font-size:12px}
+.filters{display:grid;grid-template-columns:1fr 1.25fr;gap:7px;margin-bottom:8px}
+select,input{min-width:0;width:100%;font-size:14px}
+input{cursor:text}
+#status{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#555b54;margin:5px 0}
+.download{padding:3px 7px;text-decoration:none;color:#87311d}
+#scroll{height:clamp(364px,calc(64vh - 74px),736px);overflow:auto;border-bottom:1px solid #bcbeb4}
+table{border-collapse:separate;border-spacing:0;width:100%;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+th{position:sticky;top:0;background:#f2eee5;font-size:12px;vertical-align:bottom;z-index:1}
+th:first-child,td:first-child{text-align:left}
+th button{font-weight:600;border:0;padding:8px 5px;background:none;text-align:inherit;width:100%}
+td{padding:7px 6px;border-bottom:1px solid #e8e6de}
+td:first-child{width:45%;overflow-wrap:anywhere}
+td:nth-child(2){font-weight:700;color:#8a2e19}
+tbody tr{cursor:pointer}
+tbody tr:hover,tr.active,tr:focus-visible{background:#fae1c8}
+footer{border-top:1px solid #bcbeb4;padding-top:10px;color:#54564d;font-size:13px}
+a,summary{color:#82351f;cursor:pointer}
+summary{font-weight:600}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:16px}#plot{height:min(108vw,65vh)}#scroll{height:400px}body{padding:12px}td{padding:6px 4px}#legend{font-size:12px}}
+</style>
+<header>
+<div class="eyebrow">INDIA &nbsp; / &nbsp; ROAD NETWORK</div>
+<h1>How much of each subdistrict is road?</h1>
+<p>Estimated road area as a share of total area. At 1%, a square kilometre contains 10,000 m² of road.</p>
+</header>
+<main>
+<section>
+<div id="plot">
+<canvas aria-label="India by subdistrict, darker red for greater road area per square kilometre. Use the table for exact values."></canvas>
+<div id="controls"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" title="Show all India" aria-label="Reset to India">↺</button></div>
+<div id="tip" hidden></div>
+</div>
+<div id="legend"></div>
+</section>
+<section>
+<div class="filters"><select id="state" aria-label="Choose state"><option value="">All states and UTs</option></select><input type="search" placeholder="Subdistrict or district" aria-label="Search by name or LGD code" id="search"></div>
+<div id="status"><span id="count"></span><a class="download" download="subdistricts.csv" id="csv">Download CSV</a></div>
+<div id="scroll">
+<table><thead><tr>
+<th><button data-key="name">Subdistrict</button></th>
+<th><button data-key="road_share">Road<br>share</button></th>
+<th><button data-key="road_km2">Road<br>km²</button></th>
+<th><button data-key="area_km2">Total<br>km²</button></th>
+<th><button data-key="road_km">Road<br>km</button></th>
+</tr></thead><tbody></tbody></table>
+</div>
+</section>
+</main>
+<footer>
+<p><b>Read as an estimate.</b> The narrowest India-tagged road in the source is 7 m wide after rounding. Narrow streets may be missed or counted as too wide. Intersections can count twice.</p>
+<p>Roads from <a href="https://github.com/microsoft/RoadDetections">Microsoft Road Detections</a> (April 2025 release, ODbL). Boundaries from the <a href="https://github.com/yashveeeeeeer/india-geodata/tree/main/data/administrative/subdistricts">Local Government Directory</a> via India Geodata. Imagery dates vary.</p>
+<details><summary>What counts as road area?</summary>
+<p>Each detected road contributes its length inside the subdistrict multiplied by its estimated width. The denominator includes everything within the boundary, including water. For example, 10 km of road 8 m wide contributes 0.08 km².</p>
+<p>These are gross estimates. Intersections and overlapping roads can count twice. Satellite detection can miss narrow or shaded roads and overstate widths. A low value can reflect poor coverage. Grey means no named unit or no detected length with a width.</p>
+<p>This adapts the width data used by <a href="https://github.com/wri-india/Urban-NetFlow">WRI India</a>. We use Microsoft's own lines directly, without matching them to OpenStreetMap. We combine parts with the same positive LGD code and name. Named areas without codes retain their source IDs. The boundary vintage is unverified. The map simplifies boundaries for display only.</p>
+</details>
+</footer>
+<script>
+const topology = __SHAPES__;
+const data = __DATA__;
+const $ = selector => document.querySelector(selector);
+const canvas = $('canvas'), ctx = canvas.getContext('2d'), tip = $('#tip');
+const state = $('#state'), search = $('#search'), list = $('#scroll');
+const fmt = (x, digits=0) => x == null ? '—' : x.toLocaleString('en-IN',{maximumFractionDigits:digits});
+const share = x => x == null ? '—' : x < .0001 ? '<0.01%' : fmt(100*x,2)+'%';
+const measure = x => x == null ? '—' : x < .01 ? '<0.01' : fmt(x,x<10?2:x<100?1:0);
+const breaks = [.005,.01,.02,.04,.08];
+const palette = ['#f6e4c6','#f9c484','#ee9151','#d85328','#a42719','#600c20','#c3c8c8'];
+const labels = ['<0.5%','0.5–1%','1–2%','2–4%','4–8%','≥8%','No data'];
+$('#legend').innerHTML = labels.map((label,i)=>'<span><i style="background:'+palette[i]+'"></i>'+label+'</span>').join('');
+function shade(value){
+  return value == null ? palette.at(-1) : palette[breaks.filter(b=>value>=b).length];
+}
+
+// Decode the shared polygon edges once, retaining the equal-area projection.
+const [sx,sy] = topology.transform.scale;
+const arcs = topology.arcs.map(points=>{
+  let x=0,y=0;
+  return points.map(([dx,dy])=>[(x+=dx)*sx/1000,-(y+=dy)*sy/1000]);
+});
+const edges = new Map(), borders = new Path2D();
+function trace(path,points){
+  path.moveTo(...points[0]);
+  for(let i=1;i<points.length;i++) path.lineTo(...points[i]);
+}
+const regions = topology.objects.india.geometries.map(feature=>{
+  const key = feature.properties.key, row = data[key];
+  const rings = feature.type==='Polygon' ? feature.arcs : feature.arcs.flat();
+  const path = new Path2D();
+  let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+  for(const ring of rings){
+    const points=[];
+    for(const id of ring){
+      const index = id<0 ? ~id : id;
+      const arc = arcs[index];
+      if(edges.has(index) && edges.get(index)!==row?.state) trace(borders,arc);
+      edges.set(index,row?.state);
+      for(let i=0;i<arc.length;i++){
+        const point = arc[id<0 ? arc.length-1-i : i];
+        points.push(point);
+        l=Math.min(l,point[0]);r=Math.max(r,point[0]);
+        t=Math.min(t,point[1]);b=Math.max(b,point[1]);
+      }
+    }
+    trace(path,points);
+    path.closePath();
+  }
+  return {key,row,path,l,t,r,b,colour:shade(row?.road_share)};
+});
+const byKey = new Map(regions.map(d=>[d.key,d]));
+const rows = regions.filter(d=>d.row);
+const states = [...new Set(rows.map(d=>d.row.state))].sort();
+states.forEach(s=>state.add(new Option(s,s)));
+let w,h,scale,tx,ty,base,selected,hover,drag,frame;
+function fit(items){
+  const left=Math.min(...items.map(d=>d.l)), right=Math.max(...items.map(d=>d.r));
+  const top=Math.min(...items.map(d=>d.t)), bottom=Math.max(...items.map(d=>d.b));
+  scale=.96*Math.min(w/(right-left),h/(bottom-top));
+  if(items===regions) base=scale;
+  scale=Math.min(scale,base*250);
+  tx=(w-(left+right)*scale)/2;
+  ty=(h-(top+bottom)*scale)/2;
+  schedule();
+}
+function schedule(){
+  if(!frame) frame=requestAnimationFrame(draw);
+}
+function draw(){
+  frame=null;
+  const ratio=devicePixelRatio;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,w,h);
+  ctx.translate(tx,ty);
+  ctx.scale(scale,scale);
+  for(const d of regions){
+    if(d.r*scale+tx<0 || d.l*scale+tx>w || d.b*scale+ty<0 || d.t*scale+ty>h) continue;
+    ctx.fillStyle=state.value && d.row?.state!==state.value ? '#eeeae1' : d.colour;
+    ctx.fill(d.path,'evenodd');
+    ctx.lineWidth=.45/scale;
+    ctx.strokeStyle=scale>base*2?'#fffefaab':ctx.fillStyle;
+    ctx.stroke(d.path);
+  }
+  ctx.lineWidth=.95/scale;
+  ctx.strokeStyle='#554137aa';
+  ctx.stroke(borders);
+  const focus=hover || selected;
+  if(focus){
+    ctx.strokeStyle='white';ctx.lineWidth=4/scale;ctx.stroke(focus.path);
+    ctx.strokeStyle='#003e63';ctx.lineWidth=2/scale;ctx.stroke(focus.path);
+  }
+  ctx.resetTransform();
+}
+function zoom(factor,x=w/2,y=h/2){
+  const next=Math.min(base*250,Math.max(base,scale*factor));
+  tx=x-(x-tx)*next/scale;
+  ty=y-(y-ty)*next/scale;
+  scale=next;
+  if(scale===base) fit(regions);
+  schedule();
+}
+function hit(x,y){
+  x=(x-tx)/scale;y=(y-ty)/scale;
+  return rows.find(d=>(!state.value || d.row.state===state.value) &&
+    d.l<=x && x<=d.r && d.t<=y && y<=d.b && ctx.isPointInPath(d.path,x,y,'evenodd'));
+}
+const escapeText = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+function describe(d,x,y){
+  tip.hidden=!d;
+  if(!d) return;
+  const v=d.row;
+  tip.innerHTML='<b>'+escapeText(v.name)+'</b><small>'+escapeText(v.district+' · '+v.state)+'</small>'+
+    (v.road_share==null ? 'No estimate' : '<strong>'+share(v.road_share)+'</strong> · '+measure(v.road_km2)+' km² of road'+
+    '<br>'+measure(v.area_km2)+' km² total area<br>'+measure(v.road_km)+' km of road');
+  tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,x+16+tip.offsetWidth>w?x-tip.offsetWidth-12:x+16))+'px';
+  tip.style.top=Math.max(0,Math.min(h-tip.offsetHeight,y-35))+'px';
+}
+function point(d,x,y){
+  if(hover!==d){
+    hover=d;
+    schedule();
+  }
+  describe(d,x,y);
+}
+function choose(d){
+  selected=d;
+  point(null);
+  if(!d) return;
+  fit([d]);
+  zoom(.74);
+  describe(d,4,h-10);
+  list.querySelector('.active')?.classList.remove('active');
+  const item=document.getElementById(d.key);
+  if(item) item.classList.add('active');
+}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);
+  drag={x:e.offsetX,y:e.offsetY,tx,ty};
+};
+canvas.onpointermove=e=>{
+  if(!drag){point(hit(e.offsetX,e.offsetY),e.offsetX,e.offsetY);return;}
+  tx=drag.tx+e.offsetX-drag.x;
+  ty=drag.ty+e.offsetY-drag.y;
+  point(null);
+  schedule();
+};
+canvas.onpointerup=e=>{
+  const click=drag && Math.hypot(e.offsetX-drag.x,e.offsetY-drag.y)<5;
+  drag=null;
+  if(!click) return;
+  const d=hit(e.offsetX,e.offsetY);
+  if(!d) return;
+  if(!filtered.includes(d)){search.value='';updateTable();}
+  while(shown<=filtered.indexOf(d)) more();
+  choose(d);
+  const item=document.getElementById(d.key);
+  list.scrollTop=item.offsetTop-list.querySelector('tbody').offsetTop-10;
+};
+canvas.onpointercancel=()=>drag=null;
+canvas.onpointerleave=()=>{if(!drag && hover) point(null);};
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();
+  point(null);
+  zoom(Math.exp(-e.deltaY*.002),e.offsetX,e.offsetY);
+},{passive:false});
+$('#plus').onclick=()=>zoom(1.65);
+$('#minus').onclick=()=>zoom(1/1.65);
+
+let sortKey='road_share',direction=-1,filtered=[],shown=0;
+const tbody=$('tbody');
+function more(){
+  const next=filtered.slice(shown,shown+100);
+  for(const d of next){
+    const v=d.row, tr=document.createElement('tr');
+    tr.id=d.key;
+    tr.tabIndex=0;
+    tr.innerHTML='<td>'+escapeText(v.name)+'<small>'+escapeText(v.district+' · '+v.state)+'</small></td>'+
+      '<td>'+share(v.road_share)+'</td><td>'+measure(v.road_km2)+'</td><td>'+measure(v.area_km2)+'</td><td>'+measure(v.road_km)+'</td>';
+    if(selected===d) tr.className='active';
+    tr.onmouseenter=()=>{hover=d;schedule();};
+    tr.onmouseleave=()=>{hover=null;schedule();};
+    tr.onclick=()=>choose(d);
+    tr.onkeydown=e=>{if(e.key==='Enter') choose(d);};
+    tbody.appendChild(tr);
+  }
+  shown+=next.length;
+}
+list.onscroll=()=>{if(list.scrollTop+list.clientHeight>=list.scrollHeight-150) more();};
+function updateTable(){
+  const query=search.value.trim().toLowerCase();
+  filtered=rows.filter(({row:v})=>(!state.value || state.value===v.state) &&
+    [v.name,v.district,v.code,v.state].some(s=>s?.toLowerCase().includes(query)));
+  filtered.sort((a,b)=>{
+    const x=a.row[sortKey],y=b.row[sortKey];
+    if(x==null || y==null) return Number(x==null)-Number(y==null);
+    return direction*(typeof x==='string'?x.localeCompare(y):x-y);
+  });
+  for(const button of document.querySelectorAll('th button')){
+    button.dataset.original ??= button.innerHTML;
+    button.innerHTML=button.dataset.original+(button.dataset.key===sortKey?(direction===1?' ↑':' ↓'):'');
+  }
+  $('#count').textContent=fmt(filtered.length)+(filtered.length===1?' subdistrict':' subdistricts');
+  tbody.replaceChildren();
+  shown=0; list.scrollTop=0;
+  more();
+}
+for(const button of document.querySelectorAll('th button')){
+  button.onclick=()=>{
+    const k=button.dataset.key;
+    direction=k===sortKey?-direction:k==='name'?1:-1;
+    sortKey=k;
+    updateTable();
+  };
+}
+function filterMap(){
+  selected=null;point(null);updateTable();
+  fit(filtered.length && (state.value || search.value.trim()) ? filtered : regions);
+}
+state.onchange=()=>{search.value='';filterMap();};
+search.oninput=filterMap;
+$('#reset').onclick=()=>{state.value='';search.value='';filterMap();};
+$('#csv').onclick=function(){
+  const fields=['key',...Object.keys(rows[0].row)];
+  const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+  const lines=filtered.map(d=>fields.map(f=>quote(f==='key'?d.key:d.row[f])).join(','));
+  if(this.href) URL.revokeObjectURL(this.href);
+  this.href=URL.createObjectURL(new Blob([[fields.join(','),...lines].join('\r\n')],{type:'text/csv'}));
+};
+new ResizeObserver(()=>{
+  w=canvas.clientWidth;h=canvas.clientHeight;
+  canvas.width=w*devicePixelRatio;
+  canvas.height=h*devicePixelRatio;
+  fit(regions);
+  if(selected) choose(selected);
+  else if(state.value || search.value) filterMap();
+}).observe(canvas);
+updateTable();
+</script>
+</html>
